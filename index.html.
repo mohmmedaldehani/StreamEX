@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamEX | وجهتك لعالم السينما</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #050505; color: white; }
+        .movie-card { transition: all 0.3s ease; border: 1px solid #1a1a1a; }
+        .movie-card:hover { transform: scale(1.05); border-color: #e50914; box-shadow: 0 0 20px rgba(229, 9, 20, 0.4); }
+        .modal-bg { background: rgba(0, 0, 0, 0.95); backdrop-filter: blur(8px); }
+    </style>
+</head>
+<body>
+
+    <!-- القائمة العلوية مع الاسم الجديد -->
+    <header class="p-6 sticky top-0 z-50 bg-[#050505]/90 border-b border-white/10">
+        <div class="container mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-3xl font-black tracking-tighter">Stream<span class="text-[#e50914]">EX</span></h1>
+            <div class="relative w-full md:w-1/2">
+                <input type="text" id="search" placeholder="ابحث عن أفلام، مسلسلات..." 
+                    class="w-full bg-[#141414] border border-white/20 rounded-lg py-3 px-6 focus:border-[#e50914] outline-none transition text-sm text-right">
+            </div>
+        </div>
+    </header>
+
+    <!-- الشبكة الرئيسية -->
+    <main class="container mx-auto py-10 px-4">
+        <h2 id="sectionTitle" class="text-xl font-bold mb-8 border-r-4 border-[#e50914] pr-4">الأكثر رواجاً الآن</h2>
+        <div id="grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6"></div>
+    </main>
+
+    <!-- نافذة التفاصيل -->
+    <div id="modal" class="fixed inset-0 modal-bg z-[100] hidden flex items-center justify-center p-4" onclick="closeModal()">
+        <div class="bg-[#141414] w-full max-w-5xl rounded-2xl overflow-hidden relative shadow-2xl" onclick="event.stopPropagation()">
+            <div id="videoBox" class="aspect-video w-full bg-black"></div>
+            <div class="p-8">
+                <div class="flex flex-col md:flex-row justify-between items-start gap-4">
+                    <div class="flex-1">
+                        <h2 id="mTitle" class="text-3xl font-bold mb-3"></h2>
+                        <p id="mDesc" class="text-gray-400 leading-relaxed text-sm"></p>
+                    </div>
+                    <div class="flex gap-3 shrink-0">
+                        <div class="text-center p-3 bg-white/5 rounded-xl border border-white/10">
+                            <p class="text-xs text-gray-500">TMDB</p>
+                            <p id="mRate" class="text-yellow-500 font-bold text-lg"></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 flex gap-4 border-t border-white/10 pt-6">
+                    <a id="imdbLink" target="_blank" class="bg-yellow-500 text-black px-4 py-2 rounded font-bold text-xs">IMDb</a>
+                    <a id="rtLink" target="_blank" class="bg-red-600 text-white px-4 py-2 rounded font-bold text-xs">Rotten Tomatoes</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const KEY = 'ce049178eb378b9fd11849ce3ec73fc3';
+        const IMG = 'https://image.tmdb.org/t/p/w500';
+
+        async function load(query = '') {
+            const url = query 
+                ? `https://api.themoviedb.org/3/search/multi?api_key=${KEY}&query=${query}&language=ar`
+                : `https://api.themoviedb.org/3/trending/all/day?api_key=${KEY}&language=ar`;
+            
+            const res = await fetch(url);
+            const data = await res.json();
+            render(data.results);
+        }
+
+        function render(items) {
+            document.getElementById('grid').innerHTML = items.map(i => `
+                <div class="movie-card bg-[#141414] rounded-lg overflow-hidden cursor-pointer" onclick="openDetails('${i.id}', '${i.media_type || 'movie'}')">
+                    <img src="${i.poster_path ? IMG+i.poster_path : 'https://via.placeholder.com/500x750'}" class="w-full h-72 object-cover">
+                    <div class="p-3">
+                        <h3 class="font-bold text-xs truncate text-right">${i.title || i.name}</h3>
+                        <div class="flex justify-between mt-2 items-center">
+                            <span class="text-[#e50914] text-[10px] font-bold">★ ${i.vote_average ? i.vote_average.toFixed(1) : 'N/A'}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function openDetails(id, type) {
+            const res = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${KEY}&append_to_response=videos&language=ar`);
+            const data = await res.json();
+            const trailer = data.videos.results.find(v => v.type === 'Trailer');
+
+            document.getElementById('mTitle').innerText = data.title || data.name;
+            document.getElementById('mDesc').innerText = data.overview || 'لا يوجد ملخص.';
+            document.getElementById('mRate').innerText = data.vote_average.toFixed(1);
+            
+            const name = encodeURIComponent(data.title || data.name);
+            document.getElementById('imdbLink').href = `https://www.imdb.com/find?q=${name}`;
+            document.getElementById('rtLink').href = `https://www.rottentomatoes.com/search?search=${name}`;
+
+            document.getElementById('videoBox').innerHTML = trailer 
+                ? `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${trailer.key}?autoplay=1" frameborder="0" allowfullscreen></iframe>`
+                : `<div class="flex items-center justify-center h-full text-gray-500">التريلر غير متوفر</div>`;
+            
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('videoBox').innerHTML = '';
+        }
+
+        document.getElementById('search').addEventListener('input', (e) => {
+            load(e.target.value);
+        });
+
+        load();
+    </script>
+</body>
+</html>
